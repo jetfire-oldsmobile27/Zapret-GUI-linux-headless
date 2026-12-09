@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Zapret GUI
+Comment=Manage zapret/nfqws bypass profiles
+Exec=zapret-gui
+Terminal=false
+Categories=Network;Utility;
+Keywords=zapret;nfqws;dpi;bypass;

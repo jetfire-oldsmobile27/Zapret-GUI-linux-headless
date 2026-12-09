@@ -1,0 +1,19 @@
+[Unit]
+Description=Zapret GUI headless bypass (nfqws)
+Documentation=file:/usr/share/doc/zapret-gui/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# nftables and NFQUEUE require root. The C++ helper drops nfqws to the
+# owner of resources/core after opening the queue.
+User=root
+ExecStart=/usr/bin/zapret-gui --headless --profile general
+Restart=on-failure
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target

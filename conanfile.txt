@@ -1,0 +1,10 @@
+# The project deliberately has no Conan requirements:
+#   * Qt 6 is taken from the system (Qt6_DIR / CMAKE_PREFIX_PATH),
+#   * Qt Network, Qt Widgets and the C++20 standard library cover the rest.
+# Keeping this file makes the dependency policy explicit and lets a package
+# build run `conan install` without creating an ad-hoc toolchain.
+[requires]
+
+[generators]
+CMakeDeps
+CMakeToolchain

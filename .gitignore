@@ -1,67 +1,25 @@
-# Python environments
-.venv/
-.venv_*/
-venv/
-env/
-ENV/
-
-# Python caches, tools and coverage
-__pycache__/
-*.py[cod]
-*$py.class
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.coverage
-coverage.xml
-htmlcov/
-
-# Build and release artifacts
+# CMake / build tree
 /build/
-/dist/
-/build_*/
-/dist_*/
-/.build-tools/
-/tools/medvedeff-winws/manifest.o
-/tools/medvedeff-winws/medvedeff-winws.exe
-*.pyinstaller/
-/ZapretGUI.spec
-/EzUnBlock.spec
-/packaging/*.generated.spec
-*.zip.sha256
+/build-*/
+cmake-build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
 
-# Runtime-generated application data
-/user/
-settings.ini
-.app_version
-autotest_last.log
-autotest_result.json
-_no_update_input.txt
-uninstall.bat
-!resources/core/fast/Uninstall.bat
-resources/background_service/telegram-hosts.txt
+# Conan
+/conan/
+/conanbuild.sh
+/conanrun.sh
+/deactivate_conanbuild.sh
+/deactivate_conanrun.sh
 
-# Test artifacts
-tests/.service-smoke-child.json
-tests/service-smoke-result.json
-tests/service-smoke-standard-result.json
-
-# Local editor/OS files
-.agents/
+# IDE / editor
 .vscode/
 .idea/
-*.code-workspace
-Thumbs.db
-Desktop.ini
-.DS_Store
+*.swp
+*.user
+
+# Runtime data
+/user/
 *.log
-*.tmp
-*.bak
-
-# Legacy/temporary helper output
-/output/
-/test-output/
-
-# Local reference repositories
-/.github-baseline/
-/.flowseal-latest*/
