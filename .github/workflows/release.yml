@@ -89,7 +89,12 @@ jobs:
         run: cmake --build build --parallel "$(nproc)"
 
       - name: Test
-        run: ctest --test-dir build --output-on-failure
+        run: |
+          if [ -f build/CTestTestfile.cmake ]; then
+            ctest --test-dir build --output-on-failure
+          else
+            echo "Qt6 Test not available; skipping C++ tests"
+          fi
 
       - name: Package
         run: |
@@ -112,6 +117,11 @@ jobs:
               cp "/ucrt64/bin/${dll}" "dist/${NAME}/"
             fi
           done
+
+          # Catch remaining MinGW runtime dependencies (OpenSSL, zlib, etc.).
+          while IFS= read -r dll; do
+            [ -n "${dll}" ] && [ -f "${dll}" ] && cp -f "${dll}" "dist/${NAME}/"
+          done < <(ldd "dist/${NAME}/zapret-gui.exe" | awk '/=> \/ucrt64/ {print $3}')
 
           (cd dist && zip -r "${NAME}.zip" "${NAME}")
 

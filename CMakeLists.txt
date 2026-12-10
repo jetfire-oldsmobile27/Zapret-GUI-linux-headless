@@ -2,8 +2,12 @@ cmake_minimum_required(VERSION 3.21)
 
 project(ZapretGUI
     VERSION 3.1.2
-    DESCRIPTION "Linux GUI and headless manager for zapret/nfqws"
+    DESCRIPTION "Cross-platform GUI and headless manager for zapret (nfqws/winws)"
     LANGUAGES CXX)
+
+if(WIN32)
+    enable_language(RC)
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -59,7 +63,7 @@ target_include_directories(zapret_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(zapret_core PUBLIC Qt6::Core Qt6::Network Threads::Threads)
 if(WIN32)
     target_compile_definitions(zapret_core PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
-    target_link_libraries(zapret_core PUBLIC shell32)
+    target_link_libraries(zapret_core PUBLIC advapi32)
 else()
     target_link_libraries(zapret_core PUBLIC OpenSSL::SSL OpenSSL::Crypto)
     target_compile_definitions(zapret_core PUBLIC ZAPRETGUI_HAS_TELEGRAM=1)

@@ -4,14 +4,16 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QSet>
 #include <QStandardPaths>
 
 #ifdef Q_OS_WIN
+#ifndef NOMINMAX
 #define NOMINMAX
+#endif
 #include <windows.h>
-#include <shellapi.h>
 #else
 #include <unistd.h>
 #endif
@@ -263,7 +265,17 @@ bool RuntimePaths::ensureStateDirectories(QString* error) const
 bool RuntimePaths::isRoot()
 {
 #ifdef Q_OS_WIN
-    return ::IsUserAnAdmin() != 0;
+    BOOL is_member = FALSE;
+    PSID administrators = nullptr;
+    SID_IDENTIFIER_AUTHORITY authority = SECURITY_NT_AUTHORITY;
+    if (!::AllocateAndInitializeSid(&authority, 2, SECURITY_BUILTIN_DOMAIN_RID,
+                                    DOMAIN_ALIAS_RID_ADMINS, 0, 0, 0, 0, 0, 0,
+                                    &administrators)) {
+        return false;
+    }
+    const BOOL checked = ::CheckTokenMembership(nullptr, administrators, &is_member);
+    ::FreeSid(administrators);
+    return checked != FALSE && is_member != FALSE;
 #else
     return ::geteuid() == 0;
 #endif
