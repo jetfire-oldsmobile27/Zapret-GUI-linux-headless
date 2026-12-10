@@ -9,7 +9,9 @@
 #include "telegram/mtproto_proxy.hpp"
 #endif
 
+#include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -107,14 +109,26 @@ void TestZapret::batProfileParser()
     QVERIFY(profile->arguments_.contains(
         QStringLiteral("--hostlist=") + discovered->listsDir() + QStringLiteral("/list-general.txt")));
 
-    QFile real_bat(discovered->coreDir() + QStringLiteral("/general.bat"));
-    if (real_bat.open(QIODevice::ReadOnly | QIODevice::Text)) {
+    const QDir core_dir(discovered->coreDir());
+    const QStringList bat_files = core_dir.entryList({QStringLiteral("*.bat")}, QDir::Files,
+                                                     QDir::Name);
+    QVERIFY(!bat_files.isEmpty());
+    for (const QString& file_name : bat_files) {
+        QFile real_bat(core_dir.filePath(file_name));
+        QVERIFY(real_bat.open(QIODevice::ReadOnly | QIODevice::Text));
+        const QString text = QString::fromUtf8(real_bat.readAll());
+        if (!text.contains(QStringLiteral("winws.exe"))
+            || (!text.contains(QStringLiteral("--wf-tcp="))
+                && !text.contains(QStringLiteral("--wf-udp=")))) {
+            continue;
+        }
         const auto real_profile = parseBatProfileText(
-            QString::fromUtf8(real_bat.readAll()), QStringLiteral("general"),
-            real_bat.fileName(), *discovered, &error);
-        QVERIFY2(real_profile.has_value(), qPrintable(error));
-        QVERIFY(!real_profile->tcp_ports_.isEmpty());
-        QVERIFY(!real_profile->arguments_.isEmpty());
+            text, QFileInfo(real_bat).completeBaseName(), real_bat.fileName(),
+            *discovered, &error);
+        QVERIFY2(real_profile.has_value(),
+                 qPrintable(file_name + QStringLiteral(": ") + error));
+        QVERIFY2(!real_profile->tcp_ports_.isEmpty(), qPrintable(file_name));
+        QVERIFY2(!real_profile->arguments_.isEmpty(), qPrintable(file_name));
     }
 }
 

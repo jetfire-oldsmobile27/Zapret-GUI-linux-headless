@@ -383,14 +383,11 @@ std::optional<Profile> parseBatProfileText(const QString& raw_text,
         }
         return std::nullopt;
     }
-    const int quote = text.indexOf(QLatin1Char('"'), executable);
-    if (quote < 0) {
-        if (error != nullptr) {
-            *error = QStringLiteral("Некорректная строка запуска профиля.");
-        }
-        return std::nullopt;
+    int arguments_start = executable + static_cast<int>(QStringLiteral("winws.exe").size());
+    if (arguments_start < text.size() && text.at(arguments_start) == QLatin1Char('"')) {
+        ++arguments_start;
     }
-    const QString arguments_text = expandVariables(text.mid(quote + 1), paths);
+    const QString arguments_text = expandVariables(text.mid(arguments_start), paths);
     QStringList arguments = splitShellWords(arguments_text);
     if (!arguments.isEmpty() && !arguments.first().startsWith(QStringLiteral("--"))) {
         arguments.removeFirst();
@@ -412,6 +409,12 @@ std::optional<Profile> parseBatProfileText(const QString& raw_text,
     if (profile.arguments_.isEmpty()) {
         if (error != nullptr) {
             *error = QStringLiteral("Профиль не содержит аргументов nfqws.");
+        }
+        return std::nullopt;
+    }
+    if (profile.tcp_ports_.isEmpty() && profile.udp_ports_.isEmpty()) {
+        if (error != nullptr) {
+            *error = QStringLiteral("Профиль не содержит --wf-tcp/--wf-udp.");
         }
         return std::nullopt;
     }
