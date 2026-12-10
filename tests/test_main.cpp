@@ -106,6 +106,16 @@ void TestZapret::batProfileParser()
     QVERIFY(profile->arguments_.contains(QStringLiteral("--filter-tcp=443")));
     QVERIFY(profile->arguments_.contains(
         QStringLiteral("--hostlist=") + discovered->listsDir() + QStringLiteral("/list-general.txt")));
+
+    QFile real_bat(discovered->coreDir() + QStringLiteral("/general.bat"));
+    if (real_bat.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        const auto real_profile = parseBatProfileText(
+            QString::fromUtf8(real_bat.readAll()), QStringLiteral("general"),
+            real_bat.fileName(), *discovered, &error);
+        QVERIFY2(real_profile.has_value(), qPrintable(error));
+        QVERIFY(!real_profile->tcp_ports_.isEmpty());
+        QVERIFY(!real_profile->arguments_.isEmpty());
+    }
 }
 
 void TestZapret::repositoryLoadsProfiles()

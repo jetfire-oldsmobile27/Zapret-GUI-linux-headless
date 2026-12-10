@@ -120,17 +120,29 @@ cmake --build build-headless -j"$(nproc)"
 
 Бинарник: `build/zapret-gui`.
 
-### Сборка под Windows (MSYS2/MinGW)
+### Сборка под Windows (MSYS2/UCRT64)
+
+Используйте окружение **UCRT64** (MINGW64 в MSYS2 объявлен устаревшим):
 
 ```bash
 pacman -S --needed \
-  mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja \
-  mingw-w64-x86_64-qt6-base mingw-w64-x86_64-openssl
+  mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake \
+  mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-qt6-base \
+  mingw-w64-ucrt-x86_64-openssl
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
+
+Для упаковки:
+
+```bash
+windeployqt --release --no-translations build/zapret-gui.exe
+```
+
+`windeployqt` входит в `mingw-w64-ucrt-x86_64-qt6-base`; отдельный
+`qt6-tools` не требуется.
 
 Windows-сборка использует `winws.exe` из `resources/core/bin`, `.bat`-профили
 из `resources/core` и не требует Python. Telegram MTProto-прокси в Windows-

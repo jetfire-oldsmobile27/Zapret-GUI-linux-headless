@@ -72,15 +72,14 @@ jobs:
       - name: Setup MSYS2 / Qt6
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-cmake
-            mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-qt6-base
-            mingw-w64-x86_64-qt6-tools
-            mingw-w64-x86_64-openssl
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-qt6-base
+            mingw-w64-ucrt-x86_64-openssl
             zip
 
       - name: Configure
@@ -101,7 +100,7 @@ jobs:
           cp -a resources/core "dist/${NAME}/core"
           cp README.md "dist/${NAME}/"
 
-          WINDEPLOYQT="$(find /mingw64/bin -maxdepth 1 -iname 'windeployqt*.exe' | head -n 1 || true)"
+          WINDEPLOYQT="$(find /ucrt64/bin -maxdepth 1 -iname 'windeployqt*.exe' | head -n 1 || true)"
           if [ -n "${WINDEPLOYQT}" ]; then
             "${WINDEPLOYQT}" --release --no-translations "dist/${NAME}/zapret-gui.exe"
           else
@@ -109,8 +108,8 @@ jobs:
           fi
 
           for dll in libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll; do
-            if [ -f "/mingw64/bin/${dll}" ]; then
-              cp "/mingw64/bin/${dll}" "dist/${NAME}/"
+            if [ -f "/ucrt64/bin/${dll}" ]; then
+              cp "/ucrt64/bin/${dll}" "dist/${NAME}/"
             fi
           done
 
