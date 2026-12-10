@@ -365,16 +365,13 @@ std::optional<Profile> ProfileRepository::loadShellProfile(const QString& path,
     return parseProfileText(text, baseNameForId(path), path, paths_, error);
 }
 
-std::optional<Profile> ProfileRepository::loadBatProfile(const QString& path, QString* error) const
+std::optional<Profile> parseBatProfileText(const QString& raw_text,
+                                           const QString& id,
+                                           const QString& source_path,
+                                           const RuntimePaths& paths,
+                                           QString* error)
 {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        if (error != nullptr) {
-            *error = file.errorString();
-        }
-        return std::nullopt;
-    }
-    QString text = QString::fromUtf8(file.readAll());
+    QString text = raw_text;
     text.replace(QStringLiteral("^\r\n"), QStringLiteral(" "));
     text.replace(QStringLiteral("^\n"), QStringLiteral(" "));
     text.replace(QStringLiteral("^!"), QStringLiteral("!"));
@@ -393,16 +390,16 @@ std::optional<Profile> ProfileRepository::loadBatProfile(const QString& path, QS
         }
         return std::nullopt;
     }
-    const QString arguments_text = expandVariables(text.mid(quote + 1), paths_);
+    const QString arguments_text = expandVariables(text.mid(quote + 1), paths);
     QStringList arguments = splitShellWords(arguments_text);
     if (!arguments.isEmpty() && !arguments.first().startsWith(QStringLiteral("--"))) {
         arguments.removeFirst();
     }
 
     Profile profile;
-    profile.id_ = baseNameForId(path);
+    profile.id_ = id;
     profile.name_ = profile.id_;
-    profile.source_path_ = path;
+    profile.source_path_ = source_path;
     for (const QString& argument : std::as_const(arguments)) {
         if (argument.startsWith(QStringLiteral("--wf-tcp="))) {
             profile.tcp_ports_ = splitPorts(argument.mid(9));
@@ -419,6 +416,19 @@ std::optional<Profile> ProfileRepository::loadBatProfile(const QString& path, QS
         return std::nullopt;
     }
     return profile;
+}
+
+std::optional<Profile> ProfileRepository::loadBatProfile(const QString& path, QString* error) const
+{
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        if (error != nullptr) {
+            *error = file.errorString();
+        }
+        return std::nullopt;
+    }
+    return parseBatProfileText(QString::fromUtf8(file.readAll()), baseNameForId(path), path,
+                               paths_, error);
 }
 
 std::optional<Profile> ProfileRepository::loadGeneratedProfile(const QString& path,

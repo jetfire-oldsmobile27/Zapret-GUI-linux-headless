@@ -37,6 +37,11 @@ struct Profile final {
                                                       const QString& source_path,
                                                       const RuntimePaths& paths,
                                                       QString* error = nullptr);
+[[nodiscard]] std::optional<Profile> parseBatProfileText(const QString& text,
+                                                         const QString& id,
+                                                         const QString& source_path,
+                                                         const RuntimePaths& paths,
+                                                         QString* error = nullptr);
 
 class ProfileRepository final {
 public:

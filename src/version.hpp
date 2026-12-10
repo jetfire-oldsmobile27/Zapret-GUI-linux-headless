@@ -4,7 +4,7 @@
 
 namespace zapret {
 
-inline const QString kApplicationVersion{QStringLiteral("4.0.0")};
+inline const QString kApplicationVersion{QStringLiteral("3.1.2")};
 inline const QString kApplicationName{QStringLiteral("Zapret GUI")};
 
 }  // namespace zapret

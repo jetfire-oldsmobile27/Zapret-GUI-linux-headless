@@ -5,7 +5,9 @@
 #include "core/strategy_catalog.hpp"
 #include "core/targets.hpp"
 #include "core/types.hpp"
+#ifdef ZAPRETGUI_HAS_TELEGRAM
 #include "telegram/mtproto_proxy.hpp"
+#endif
 
 #include <QFile>
 #include <QJsonArray>
@@ -27,6 +29,7 @@ class TestZapret final : public QObject {
 private slots:
     void shellWords();
     void profileParser();
+    void batProfileParser();
     void repositoryLoadsProfiles();
     void repositoryFindsGeneralAndAlt();
     void catalogIsConsistent();
@@ -36,7 +39,9 @@ private slots:
     void generatedProfile();
     void commandLine();
     void outcomeJson();
+#ifdef ZAPRETGUI_HAS_TELEGRAM
     void telegramProxy();
+#endif
 };
 
 void TestZapret::shellWords()
@@ -74,6 +79,33 @@ void TestZapret::profileParser()
     QCOMPARE(profile->udp_ports_, QStringList({QStringLiteral("443")}));
     QVERIFY(profile->arguments_.contains(
         QStringLiteral("--hostlist=") + paths.listsDir() + QStringLiteral("/list-general.txt")));
+}
+
+void TestZapret::batProfileParser()
+{
+    const auto discovered = RuntimePaths::discover({}, {}, nullptr);
+    if (!discovered.has_value()) {
+        QSKIP("runtime assets are not available");
+    }
+    const QString bat = QStringLiteral(
+        "@echo off\n"
+        "set \"BIN=%~dp0bin\\\"\n"
+        "set \"LISTS=%~dp0lists\\\"\n"
+        "start \"zapret\" /min \"%BIN%winws.exe\" \n"
+        "  --wf-tcp=80,443,%GameFilterTCP% --wf-udp=443 ^\n"
+        "  --filter-tcp=443 --hostlist=\"%LISTS%list-general.txt\" \n"
+        "  --new --dpi-desync=fake\n");
+    QString error;
+    const auto profile = parseBatProfileText(bat, QStringLiteral("general"), QStringLiteral("<test>.bat"),
+                                             *discovered, &error);
+    QVERIFY2(profile.has_value(), qPrintable(error));
+    QCOMPARE(profile->id_, QStringLiteral("general"));
+    QCOMPARE(profile->tcp_ports_, QStringList({QStringLiteral("80"), QStringLiteral("443"),
+                                               QStringLiteral("12")}));
+    QCOMPARE(profile->udp_ports_, QStringList({QStringLiteral("443")}));
+    QVERIFY(profile->arguments_.contains(QStringLiteral("--filter-tcp=443")));
+    QVERIFY(profile->arguments_.contains(
+        QStringLiteral("--hostlist=") + discovered->listsDir() + QStringLiteral("/list-general.txt")));
 }
 
 void TestZapret::repositoryLoadsProfiles()
@@ -321,6 +353,7 @@ void TestZapret::outcomeJson()
              QStringLiteral("xbox"));
 }
 
+#ifdef ZAPRETGUI_HAS_TELEGRAM
 void TestZapret::telegramProxy()
 {
     const QByteArray secret = telegram::MtprotoProxy::generateSecret();
@@ -347,6 +380,7 @@ void TestZapret::telegramProxy()
     proxy.stop();
     QVERIFY(!proxy.isRunning());
 }
+#endif
 
 QTEST_GUILESS_MAIN(TestZapret)
 

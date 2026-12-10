@@ -1,7 +1,8 @@
-# Zapret GUI (Linux, C++20 + Qt 6)
+# Zapret GUI 3.1.2 (C++20 + Qt 6)
 
-Нативная переработка Zapret GUI для Linux: вместо Python/PyQt используется
-**C++20**, **Qt 6** и системный `nfqws`. Проект умеет работать как с обычным
+Нативная переработка Zapret GUI: вместо Python/PyQt используется **C++20** и
+**Qt 6**. На Linux обход работает через системный `nfqws`/`nftables`, на
+Windows — через `winws.exe`/WinDivert. Проект умеет работать как с обычным
 графическим интерфейсом, так и полностью без UI — в headless-режиме для
 серверов, роутеров и systemd-служб.
 
@@ -18,14 +19,14 @@
 | --- | --- |
 | Python + PyQt6, ~33 000 строк | C++20 + Qt 6, компактное ядро |
 | Большой GUI со всеми второстепенными разделами | Минимальный GUI: профиль, цели, таймаут, автоподбор, журнал |
-| Windows-only `winws.exe` | Linux `nfqws` + `nftables`/NFQUEUE |
+| Windows-only `winws.exe` | Linux `nfqws` + Windows `winws` + WinDivert |
 | Логика автоподбора в Python | Портирована в C++ (`AdaptiveEngine`) |
 | Python-скрипты сборки/тестов | Классический CMake + C++/Qt Test |
-| Профили `.bat` исполнялись/парсились | Профили `.sh` разбираются статически, без запуска shell |
+| Профили `.bat` исполнялись | Профили `.sh`/`.bat` разбираются статически, без запуска shell |
 
-Старые Python-модули, PyInstaller-спека, Windows-бинарники и
-`requirements*.txt` удалены. Остались только ресурсы, которые реально нужны
-Linux-рантайму: `nfqws`, профили, списки и бинарные payload-файлы.
+Старые Python-модули, PyInstaller-спека и `requirements*.txt` удалены.
+Остались ресурсы, нужные Linux- и Windows-рантайму: `nfqws`, `winws.exe`,
+WinDivert/Cygwin, профили, списки и бинарные payload-файлы.
 
 ---
 
@@ -118,6 +119,41 @@ cmake --build build-headless -j"$(nproc)"
 ```
 
 Бинарник: `build/zapret-gui`.
+
+### Сборка под Windows (MSYS2/MinGW)
+
+```bash
+pacman -S --needed \
+  mingw-w64-x86_64-gcc mingw-w64-x86_64-cmake mingw-w64-x86_64-ninja \
+  mingw-w64-x86_64-qt6-base mingw-w64-x86_64-openssl
+
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+Windows-сборка использует `winws.exe` из `resources/core/bin`, `.bat`-профили
+из `resources/core` и не требует Python. Telegram MTProto-прокси в Windows-
+сборке пока отключён.
+
+### Автоматический Release в GitHub Actions
+
+Файл [`.github/workflows/release.yml`](.github/workflows/release.yml)
+собирает Linux и Windows и публикует архивы во вкладке **Releases**.
+
+Запуск:
+
+```bash
+git push origin main
+git tag v3.1.2
+git push origin v3.1.2
+```
+
+или вручную через `Actions → Release → Run workflow` с указанием версии.
+Артефакты:
+
+- `zapret-gui-v3.1.2-linux-x86_64.tar.gz`;
+- `zapret-gui-v3.1.2-windows-x64.zip`.
 
 Установка:
 
@@ -458,7 +494,8 @@ ExecStart=/usr/bin/zapret-gui --headless --autotune --apply --name server
 Это переработка ядра Linux-версии, а не полный перенос всех
 Windows-специфичных функций. Намеренно не переносились:
 
-- Windows-служба `ZapretGUI.Service.exe` и WinDivert;
+- Windows-служба `ZapretGUI.Service.exe` (используется прямой запуск `winws`);
+- полноценный Windows MTProto-прокси (на Linux он есть);
 - AI DNS и управление `/etc/hosts`;
 - установка обновлений Core/GUI и PyInstaller-упаковка;
 - проверка Discord через headless-браузер;

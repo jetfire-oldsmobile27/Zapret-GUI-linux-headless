@@ -6,7 +6,9 @@
 #include "core/profile.hpp"
 #include "core/runner.hpp"
 #include "core/targets.hpp"
+#ifdef ZAPRETGUI_HAS_TELEGRAM
 #include "telegram/mtproto_proxy.hpp"
+#endif
 #include "version.hpp"
 
 #include <QCoreApplication>
@@ -22,7 +24,9 @@
 #include <QTimer>
 
 #include <csignal>
+#ifndef Q_OS_WIN
 #include <unistd.h>
+#endif
 
 namespace zapret {
 
@@ -45,6 +49,11 @@ void handleHeadlessSignal(int)
 QJsonObject statusJson()
 {
     QJsonObject object;
+#ifdef Q_OS_WIN
+    object.insert(QStringLiteral("running"), false);
+    object.insert(QStringLiteral("pid_file"), QString());
+    return object;
+#else
     const QString pid_file = QStringLiteral("/run/zapret-gui-nfqws.pid");
     QFile file(pid_file);
     if (!file.open(QIODevice::ReadOnly)) {
@@ -70,6 +79,7 @@ QJsonObject statusJson()
     object.insert(QStringLiteral("pids"), pids);
     object.insert(QStringLiteral("pid_file"), pid_file);
     return object;
+#endif
 }
 
 int waitForRunner(NfqwsRunner& runner, const QString& profile_name, Logger& logger)
@@ -82,7 +92,9 @@ int waitForRunner(NfqwsRunner& runner, const QString& profile_name, Logger& logg
 
     std::signal(SIGINT, handleHeadlessSignal);
     std::signal(SIGTERM, handleHeadlessSignal);
+#ifndef Q_OS_WIN
     std::signal(SIGHUP, handleHeadlessSignal);
+#endif
     g_headless_stop = 0;
 
     QObject::connect(application, &QCoreApplication::aboutToQuit, application,
@@ -160,6 +172,7 @@ QVector<Profile> loadProfiles(const ProfileRepository& repository, Logger& logge
     return profiles;
 }
 
+#ifdef ZAPRETGUI_HAS_TELEGRAM
 int runTelegramProxy(const CommandLineOptions& options, Logger& logger)
 {
     QCoreApplication* application = QCoreApplication::instance();
@@ -194,7 +207,9 @@ int runTelegramProxy(const CommandLineOptions& options, Logger& logger)
 
     std::signal(SIGINT, handleHeadlessSignal);
     std::signal(SIGTERM, handleHeadlessSignal);
+#ifndef Q_OS_WIN
     std::signal(SIGHUP, handleHeadlessSignal);
+#endif
     g_headless_stop = 0;
 
     QTimer stop_timer;
@@ -220,6 +235,7 @@ int runTelegramProxy(const CommandLineOptions& options, Logger& logger)
     proxy.stop();
     return code;
 }
+#endif
 
 int runAutotune(const CommandLineOptions& options,
                 const RuntimePaths& paths,
@@ -306,7 +322,13 @@ int runHeadless(const CommandLineOptions& options, QCoreApplication& application
     ProfileRepository repository(paths);
 
     if (options.telegram_proxy_) {
+#ifdef ZAPRETGUI_HAS_TELEGRAM
         return runTelegramProxy(options, logger);
+#else
+        logger.error(QStringLiteral(
+            "Telegram MTProto proxy пока поддерживается только в Linux-сборке."));
+        return 2;
+#endif
     }
 
     if (options.check_) {

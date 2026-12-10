@@ -1,0 +1,144 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (without v), e.g. 3.1.2"
+        required: true
+        default: "3.1.2"
+
+permissions:
+  contents: write
+
+env:
+  VERSION: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', github.event.inputs.version) }}
+
+jobs:
+  linux:
+    name: Linux build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build \
+            qt6-base-dev qt6-base-dev-tools libssl-dev
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Package
+        run: |
+          set -eu
+          NAME="zapret-gui-${VERSION}-linux-x86_64"
+          mkdir -p "dist/${NAME}"
+          cp build/zapret-gui "dist/${NAME}/"
+          cp -a resources/core "dist/${NAME}/core"
+          cp README.md build.sh "dist/${NAME}/"
+          cp packaging/zapret-gui.desktop packaging/zapret-gui.service "dist/${NAME}/"
+          tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Windows build
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 / Qt6
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-qt6-base
+            mingw-w64-x86_64-qt6-tools
+            mingw-w64-x86_64-openssl
+            zip
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Package
+        run: |
+          set -eu
+          NAME="zapret-gui-${VERSION}-windows-x64"
+          mkdir -p "dist/${NAME}"
+          cp build/zapret-gui.exe "dist/${NAME}/"
+          cp -a resources/core "dist/${NAME}/core"
+          cp README.md "dist/${NAME}/"
+
+          WINDEPLOYQT="$(find /mingw64/bin -maxdepth 1 -iname 'windeployqt*.exe' | head -n 1 || true)"
+          if [ -n "${WINDEPLOYQT}" ]; then
+            "${WINDEPLOYQT}" --release --no-translations "dist/${NAME}/zapret-gui.exe"
+          else
+            echo "warning: windeployqt not found, Qt DLLs are not bundled" >&2
+          fi
+
+          for dll in libgcc_s_seh-1.dll libstdc++-6.dll libwinpthread-1.dll; do
+            if [ -f "/mingw64/bin/${dll}" ]; then
+              cp "/mingw64/bin/${dll}" "dist/${NAME}/"
+            fi
+          done
+
+          (cd dist && zip -r "${NAME}.zip" "${NAME}")
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.VERSION }}
+          name: Zapret GUI ${{ env.VERSION }}
+          files: artifacts/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

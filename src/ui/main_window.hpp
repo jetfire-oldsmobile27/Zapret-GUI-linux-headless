@@ -3,7 +3,9 @@
 #include "core/paths.hpp"
 #include "core/profile.hpp"
 #include "core/runner.hpp"
+#ifdef ZAPRETGUI_HAS_TELEGRAM
 #include "telegram/mtproto_proxy.hpp"
+#endif
 
 #include <QFile>
 #include <QMainWindow>
@@ -26,7 +28,9 @@ class QTimer;
 namespace zapret::ui {
 
 class AdaptiveWorker;
+#ifdef ZAPRETGUI_HAS_TELEGRAM
 class TelegramDialog;
+#endif
 
 class MainWindow final : public QMainWindow {
     Q_OBJECT
@@ -61,8 +65,10 @@ private:
     ProfileRepository repository_;
     QVector<Profile> profiles_{};
     std::unique_ptr<NfqwsRunner> runner_{};
+#ifdef ZAPRETGUI_HAS_TELEGRAM
     std::unique_ptr<telegram::MtprotoProxy> telegram_proxy_{};
     TelegramDialog* telegram_dialog_{nullptr};
+#endif
     QThread* adaptive_thread_{nullptr};
     AdaptiveWorker* adaptive_worker_{nullptr};
 
@@ -76,7 +82,9 @@ private:
     QPushButton* stop_button_{nullptr};
     QPushButton* autotune_button_{nullptr};
     QPushButton* cancel_button_{nullptr};
+#ifdef ZAPRETGUI_HAS_TELEGRAM
     QPushButton* telegram_button_{nullptr};
+#endif
     QProgressBar* progress_bar_{nullptr};
     QPlainTextEdit* log_view_{nullptr};
     QLabel* status_label_{nullptr};

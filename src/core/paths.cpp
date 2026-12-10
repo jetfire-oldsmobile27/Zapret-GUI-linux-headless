@@ -8,7 +8,13 @@
 #include <QSet>
 #include <QStandardPaths>
 
+#ifdef Q_OS_WIN
+#define NOMINMAX
+#include <windows.h>
+#include <shellapi.h>
+#else
 #include <unistd.h>
+#endif
 
 namespace zapret {
 
@@ -37,6 +43,12 @@ std::optional<RuntimeLayout> findLayout(const QString& candidate)
     if (QFileInfo::exists(root + QStringLiteral("/core/linux"))) {
         return RuntimeLayout{root, root};
     }
+    if (QFileInfo::exists(root + QStringLiteral("/resources/core/bin/winws.exe"))) {
+        return RuntimeLayout{root, root + QStringLiteral("/resources")};
+    }
+    if (QFileInfo::exists(root + QStringLiteral("/core/bin/winws.exe"))) {
+        return RuntimeLayout{root, root};
+    }
     return std::nullopt;
 }
 
@@ -49,6 +61,10 @@ QString stateDirectory(const QString& requested)
     if (!environment.isEmpty()) {
         return canonical(environment);
     }
+#ifdef Q_OS_WIN
+    const QString data = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    return canonical(data + QStringLiteral("/zapret-gui"));
+#else
     if (::geteuid() == 0) {
         // Do not hide root's adaptive profiles in /root: nfqws is commonly
         // dropped to the owner of resources/core and must still read them.
@@ -56,6 +72,7 @@ QString stateDirectory(const QString& requested)
     }
     const QString data = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation);
     return canonical(data + QStringLiteral("/zapret-gui"));
+#endif
 }
 
 }  // namespace
@@ -102,8 +119,8 @@ std::optional<RuntimePaths> RuntimePaths::discover(const QString& app_dir,
     if (!layout.has_value()) {
         if (error != nullptr) {
             *error = QStringLiteral(
-                "Не найден каталог resources/core/linux. Укажите --app-dir или "
-                "ZAPRET_GUI_ROOT.");
+                "Не найден каталог resources/core с профилями. Укажите --app-dir "
+                "или ZAPRET_GUI_ROOT.");
         }
         return std::nullopt;
     }
@@ -115,14 +132,21 @@ std::optional<RuntimePaths> RuntimePaths::discover(const QString& app_dir,
     paths.bin_dir_ = paths.core_dir_ + QStringLiteral("/bin");
     paths.lists_dir_ = paths.core_dir_ + QStringLiteral("/lists");
     paths.linux_dir_ = paths.core_dir_ + QStringLiteral("/linux");
+#ifdef Q_OS_WIN
+    paths.profiles_dir_ = paths.core_dir_;
+    const QString bundled_engine = paths.bin_dir_ + QStringLiteral("/winws.exe");
+    paths.nfqws_ = QFileInfo(bundled_engine).isFile()
+                       ? bundled_engine
+                       : findSystemExecutable(QStringLiteral("winws"));
+#else
     paths.profiles_dir_ = paths.linux_dir_ + QStringLiteral("/profiles");
-
     const QString bundled_nfqws = paths.linux_dir_ + QStringLiteral("/nfqws");
     if (QFileInfo(bundled_nfqws).isExecutable()) {
         paths.nfqws_ = bundled_nfqws;
     } else {
         paths.nfqws_ = findSystemExecutable(QStringLiteral("nfqws"));
     }
+#endif
 
     const bool explicit_state = !state_dir.isEmpty()
                                 || !qEnvironmentVariable("ZAPRET_GUI_STATE_DIR").isEmpty();
@@ -144,8 +168,7 @@ std::optional<RuntimePaths> RuntimePaths::discover(const QString& app_dir,
 
     if (paths.nfqws_.isEmpty() && error != nullptr) {
         *error = QStringLiteral(
-            "Не найден nfqws. Положите его в resources/core/linux/nfqws или "
-            "установите в PATH.");
+            "Не найден движок обхода (nfqws/winws). Проверьте resources/core.");
     }
     return paths;
 }
@@ -162,7 +185,7 @@ QString RuntimePaths::listFile(const QString& file_name) const
 
 QStringList RuntimePaths::missingAdaptiveComponents() const
 {
-    const QStringList required{
+    QStringList required{
         nfqws_,
         payload(QStringLiteral("tls_clienthello_www_google_com.bin")),
         payload(QStringLiteral("tls_clienthello_max_ru.bin")),
@@ -176,6 +199,11 @@ QStringList RuntimePaths::missingAdaptiveComponents() const
         listFile(QStringLiteral("ipset-exclude.txt")),
         listFile(QStringLiteral("list-google.txt")),
     };
+#ifdef Q_OS_WIN
+    required.append(payload(QStringLiteral("WinDivert.dll")));
+    required.append(payload(QStringLiteral("WinDivert64.sys")));
+    required.append(payload(QStringLiteral("cygwin1.dll")));
+#endif
     QStringList missing;
     for (const QString& path : required) {
         if (path.isEmpty() || !QFileInfo(path).isFile()) {
@@ -188,6 +216,9 @@ QStringList RuntimePaths::missingAdaptiveComponents() const
 QStringList RuntimePaths::missingSharedLibraries() const
 {
     QStringList missing;
+#ifdef Q_OS_WIN
+    return missing;
+#else
     if (nfqws_.isEmpty()) {
         return missing;
     }
@@ -199,6 +230,7 @@ QStringList RuntimePaths::missingSharedLibraries() const
         }
     }
     return missing;
+#endif
 }
 
 bool RuntimePaths::ensureStateDirectories(QString* error) const
@@ -230,7 +262,11 @@ bool RuntimePaths::ensureStateDirectories(QString* error) const
 
 bool RuntimePaths::isRoot()
 {
+#ifdef Q_OS_WIN
+    return ::IsUserAnAdmin() != 0;
+#else
     return ::geteuid() == 0;
+#endif
 }
 
 QString RuntimePaths::findSystemExecutable(const QString& name)

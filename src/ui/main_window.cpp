@@ -2,7 +2,9 @@
 
 #include "core/targets.hpp"
 #include "ui/adaptive_worker.hpp"
+#ifdef ZAPRETGUI_HAS_TELEGRAM
 #include "ui/telegram_dialog.hpp"
+#endif
 #include "version.hpp"
 
 #include <QApplication>
@@ -68,7 +70,9 @@ MainWindow::MainWindow(RuntimePaths paths, QString log_file, QWidget* parent)
     : QMainWindow{parent}
     , paths_{std::move(paths)}
     , repository_{paths_}
+#ifdef ZAPRETGUI_HAS_TELEGRAM
     , telegram_proxy_{std::make_unique<telegram::MtprotoProxy>()}
+#endif
 {
     QString log_error;
     static_cast<void>(paths_.ensureStateDirectories(&log_error));
@@ -96,10 +100,12 @@ MainWindow::MainWindow(RuntimePaths paths, QString log_file, QWidget* parent)
 
 MainWindow::~MainWindow()
 {
+#ifdef ZAPRETGUI_HAS_TELEGRAM
     if (telegram_dialog_ != nullptr) {
         delete telegram_dialog_;
         telegram_dialog_ = nullptr;
     }
+#endif
     if (adaptive_worker_ != nullptr) {
         adaptive_worker_->cancel();
     }
@@ -110,9 +116,11 @@ MainWindow::~MainWindow()
     if (runner_) {
         runner_->stop();
     }
+#ifdef ZAPRETGUI_HAS_TELEGRAM
     if (telegram_proxy_) {
         telegram_proxy_->stop();
     }
+#endif
 }
 
 void MainWindow::buildInterface()
@@ -183,7 +191,9 @@ void MainWindow::buildInterface()
     stop_button_ = new QPushButton(QStringLiteral("Остановить"), central);
     autotune_button_ = new QPushButton(QStringLiteral("Автоподбор"), central);
     cancel_button_ = new QPushButton(QStringLiteral("Отменить поиск"), central);
+#ifdef ZAPRETGUI_HAS_TELEGRAM
     telegram_button_ = new QPushButton(QStringLiteral("Telegram MTProto"), central);
+#endif
     stop_button_->setEnabled(false);
     cancel_button_->setEnabled(false);
     buttons->addWidget(start_button_);
@@ -191,8 +201,10 @@ void MainWindow::buildInterface()
     buttons->addSpacing(20);
     buttons->addWidget(autotune_button_);
     buttons->addWidget(cancel_button_);
+#ifdef ZAPRETGUI_HAS_TELEGRAM
     buttons->addSpacing(20);
     buttons->addWidget(telegram_button_);
+#endif
     buttons->addStretch(1);
     layout->addLayout(buttons);
 
@@ -216,7 +228,9 @@ void MainWindow::buildInterface()
     connect(stop_button_, &QPushButton::clicked, this, [this]() { stopProfile(); });
     connect(autotune_button_, &QPushButton::clicked, this, [this]() { startAutotune(); });
     connect(cancel_button_, &QPushButton::clicked, this, [this]() { cancelAutotune(); });
+#ifdef ZAPRETGUI_HAS_TELEGRAM
     connect(telegram_button_, &QPushButton::clicked, this, [this]() { openTelegramDialog(); });
+#endif
     connect(profile_combo_, &QComboBox::currentIndexChanged, this, [this](int) {
         if (!autotune_active_) {
             start_button_->setEnabled(profile_combo_->currentIndex() >= 0);
@@ -597,6 +611,7 @@ void MainWindow::restoreSettings()
 
 void MainWindow::openTelegramDialog()
 {
+#ifdef ZAPRETGUI_HAS_TELEGRAM
     if (telegram_proxy_ == nullptr) {
         return;
     }
@@ -610,10 +625,12 @@ void MainWindow::openTelegramDialog()
     telegram_dialog_->show();
     telegram_dialog_->raise();
     telegram_dialog_->activateWindow();
+#endif
 }
 
 void MainWindow::restoreTelegramProxy()
 {
+#ifdef ZAPRETGUI_HAS_TELEGRAM
     if (telegram_proxy_ == nullptr) {
         return;
     }
@@ -638,6 +655,7 @@ void MainWindow::restoreTelegramProxy()
         return;
     }
     appendLog(QStringLiteral("Telegram MTProto восстановлен: ") + telegram_proxy_->link());
+#endif
 }
 
 void MainWindow::closeEvent(QCloseEvent* event)
@@ -653,14 +671,18 @@ void MainWindow::closeEvent(QCloseEvent* event)
         adaptive_thread_->quit();
         adaptive_thread_->wait(30000);
     }
+#ifdef ZAPRETGUI_HAS_TELEGRAM
     if (telegram_dialog_ != nullptr) {
         delete telegram_dialog_;
         telegram_dialog_ = nullptr;
     }
+#endif
     stopProfile();
+#ifdef ZAPRETGUI_HAS_TELEGRAM
     if (telegram_proxy_) {
         telegram_proxy_->stop();
     }
+#endif
     event->accept();
 }
 
